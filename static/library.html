@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Library · Talkit</title>
+<!--#include head-->
+</head>
+<body>
+<header>
+  <!--#include brand home="/library"-->
+  <nav>
+    <span class="label" id="who"></span>
+    <a href="/settings">Settings</a>
+    <button id="out">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <div id="gate"></div>
+
+  <h1>Your <em>library</em>.</h1>
+  <p class="sub">Papers you have uploaded, and where you stopped in each one.</p>
+
+  <div class="card">
+    <span class="label">Add a paper</span>
+    <input type="file" id="file" accept="application/pdf" hidden>
+    <p style="margin:10px 0 16px">
+      <button class="primary" id="pick">Choose a PDF</button>
+      <span class="hint" id="picked" style="font-family:var(--mono);font-size:12px;color:var(--muted)"></span>
+    </p>
+
+    <label class="opt"><input type="checkbox" id="clean" checked>
+      Clean it up first — strips references, citation markers, and equations</label>
+
+    <label class="field" style="margin-top:14px"><span>Read it in</span>
+      <select id="lang"><option value="en">English</option></select>
+    </label>
+    <p class="hint" style="margin:-6px 0 0;font-size:13px;color:var(--muted)">
+      Technical terms stay in English in every language — a paper about attention
+      is still about attention.</p>
+
+    <button class="primary" id="go" disabled>Upload and prepare</button>
+    <div class="err" id="err"></div>
+    <div class="ok" id="ok"></div>
+    <div id="prep" style="display:none">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="hint" id="prepText"></div>
+    </div>
+  </div>
+
+  <h2>Papers</h2>
+  <div class="card" id="list"><div class="empty">Loading…</div></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let me = null;
+let LANG_NAMES = {};
+
+function esc(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+async function loadMe(){
+  const j = await (await fetch('/api/auth/me')).json();
+  if(!j.authenticated){ location.href = '/login'; return null; }
+  me = j;
+  $('who').textContent = j.email;
+
+  if(!j.email_verified){
+    $('gate').innerHTML = '<div class="banner warn">Verify your email address to start '
+      + 'uploading papers. <a href="#" id="resend">Resend the link</a>.</div>';
+    $('resend').onclick = async e =>{
+      e.preventDefault();
+      await fetch('/api/auth/verify/resend', {method:'POST'});
+
+      const h = await (await fetch('/api/health')).json();
+      $('gate').innerHTML = h.mail_configured
+        ? '<div class="banner">Verification link sent \u2014 check your inbox.</div>'
+        : '<div class="banner warn">This server has no mail provider configured, so '
+          + 'nothing was emailed. The link was printed to the server log.</div>';
+    };
+  } else if(!j.keys || !j.keys.sarvam){
+    $('gate').innerHTML = '<div class="banner warn">Add your Sarvam API key in '
+      + '<a href="/settings">settings</a> — it is what narrates and listens.</div>';
+  }
+  return j;
+}
+
+async function loadLanguages(){
+  try{
+    const {languages} = await (await fetch('/api/languages')).json();
+    LANG_NAMES = Object.fromEntries(languages.map(l => [l.code, l.name]));
+    $('lang').innerHTML = languages.map(l =>
+      `<option value="${l.code}">${esc(l.name)}${
+        l.native && l.native !== l.name ? ' — ' + esc(l.native) : ''}</option>`).join('');
+  }catch(_){  }
+}
+
+async function loadPapers(){
+  const r = await fetch('/api/documents');
+  if(r.status === 401){ location.href = '/login'; return; }
+  const {papers} = await r.json();
+  if(!papers.length){
+    $('list').innerHTML = '<div class="empty">Nothing here yet. Upload a paper above.</div>';
+    return;
+  }
+  $('list').innerHTML = papers.map(p =>{
+
+    if(p.status !== 'ready'){
+      const pct = p.batches ? Math.round(p.done / p.batches * 100) : 0;
+      return `<div class="paper">
+        <div class="t">
+          <div>${esc(p.title)}</div>
+          <div class="meta">${p.status === 'failed'
+            ? esc(p.error || 'preparing failed')
+            : `preparing — ${p.done} of ${p.batches} sections`}</div>
+          ${p.status === 'failed' ? '' :
+            `<div class="bar"><div class="fill" style="width:${pct}%"></div></div>`}
+        </div>
+        <button class="ghost danger" data-del="${p.doc_id}">Delete</button>
+      </div>`;
+    }
+    const where = p.finished ? 'finished'
+      : p.resumable ? `passage ${p.passage_idx + 1} of ${p.count}`
+      : `${p.count} passages`;
+    return `<div class="paper">
+      <div class="t">
+        <a href="/reader/${p.doc_id}">${esc(p.title)}</a>
+        <div class="meta">${where} · ${esc(LANG_NAMES[p.lang] || p.lang)}
+          ${p.cleaned_with ? '· <b>' + esc(p.cleaned_with) + '</b>' : ''}</div>
+      </div>
+      <a class="primary" href="/reader/${p.doc_id}">${p.resumable && !p.finished ? 'Resume' : 'Listen'}</a>
+      <button class="ghost danger" data-del="${p.doc_id}">Delete</button>
+    </div>`;
+  }).join('');
+
+  $('list').querySelectorAll('[data-del]').forEach(b =>{
+    b.onclick = async ()=>{
+      if(!confirm('Delete this paper and its progress? This cannot be undone.')) return;
+      await fetch('/api/documents/' + b.dataset.del, {method:'DELETE'});
+      loadPapers();
+    };
+  });
+}
+
+$('pick').onclick = ()=> $('file').click();
+$('file').onchange = ()=>{
+  const f = $('file').files[0];
+  $('picked').textContent = f ? f.name : '';
+  $('go').disabled = !f;
+};
+
+$('go').onclick = async ()=>{
+  const f = $('file').files[0];
+  if(!f) return;
+  $('err').textContent = ''; $('ok').textContent = '';
+  $('go').disabled = true;
+  $('go').textContent = 'Uploading…';
+
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('clean', $('clean').checked ? 'true' : 'false');
+  fd.append('lang', $('lang').value);
+  try{
+
+    const r = await fetch('/api/documents', {method:'POST', body:fd});
+    const j = await r.json();
+
+    if(!r.ok) throw new Error(j.detail || 'Upload failed');
+    if(j.duplicate && j.status === 'ready'){ location.href = '/reader/' + j.doc_id; return; }
+    $('go').textContent = 'Preparing…';
+    watch(j.doc_id, j.total);
+  }catch(err){
+    $('err').textContent = err.message;
+    $('go').disabled = false;
+    $('go').textContent = 'Upload and prepare';
+  }
+};
+
+async function watch(docId, total){
+  $('prep').style.display = '';
+  const draw = (done, n)=>{
+    const pct = n ? Math.round(done / n * 100) : 0;
+    $('fill').style.width = pct + '%';
+    $('prepText').textContent = n
+      ? `Preparing — ${done} of ${n} sections (${pct}%)`
+      : 'Preparing…';
+  };
+  draw(0, total);
+  while(true){
+    await new Promise(r => setTimeout(r, 1500));
+    let j;
+    try{
+      const r = await fetch('/api/documents/' + docId + '/status');
+      if(!r.ok) throw new Error('lost track of that upload');
+      j = await r.json();
+    }catch(_){
+      continue;
+    }
+    draw(j.done, j.total);
+    if(j.status === 'ready'){ location.href = '/reader/' + docId; return; }
+    if(j.status === 'failed'){
+      $('prep').style.display = 'none';
+      $('err').textContent = j.error || 'Preparing that paper failed.';
+      $('go').disabled = false;
+      $('go').textContent = 'Upload and prepare';
+      loadPapers();
+      return;
+    }
+  }
+}
+
+$('out').onclick = async ()=>{
+  await fetch('/api/auth/logout', {method:'POST'});
+  location.href = '/login';
+};
+
+(async ()=>{ if(await loadMe()){ await loadLanguages(); loadPapers(); } })();
+setInterval(()=>{ if(document.querySelector('.bar')) loadPapers(); }, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Privacy · Talkit</title>
+<!--#include head-->
+</head>
+<body>
+<header><!--#include brand home="/"--><!--#include back to="/login" label="Back"--></header>
+<main class="narrow">
+  <h1>What Talkit <em>stores</em>, and what it sends on.</h1>
+  <p class="sub">Talkit is a personal project, not a company. This describes what
+    the software actually does; it is not a legal document drafted by a lawyer.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">Your account</h2>
+    <p class="sub">An email address, and either a password or a Google account
+      identifier. Passwords are stored as argon2id hashes, never as text. Signing
+      in creates a session row in the database; the cookie in your browser holds a
+      random token, and only its SHA-256 digest is stored, so the table cannot be
+      used to impersonate you.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Your API keys</h2>
+    <p class="sub">Encrypted with Fernet before they reach the database and
+      decrypted only for the request that uses them. No endpoint returns a key,
+      including to you — the settings page shows the last four characters and
+      nothing more. You can delete a key at any time from settings.</p>
+    <p class="sub">Calls made with your key are billed to your account by the
+      provider, not by Talkit.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Your papers</h2>
+    <p class="sub">The PDF file itself is not kept. Its text is extracted in
+      memory, and the extracted text and the read-aloud script are stored so a
+      paper does not have to be prepared twice. Where you stopped listening is
+      stored so you can resume.</p>
+    <p class="sub">Questions you ask are not stored. They exist for the length of
+      the conversation in your browser and are gone on reload.</p>
+    <p class="sub">Deleting a paper deletes its text, its script and its progress.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">What leaves this server</h2>
+    <p class="sub"><b>Sarvam</b> receives the text of your paper, to rewrite it and
+      to narrate it, and the audio of anything you say while a paper is open, to
+      transcribe it. There is no way to use Talkit without this — it is what reads
+      and listens.</p>
+    <p class="sub"><b>Anthropic</b> receives the text of your paper and your
+      questions, but only if you choose Claude as the text model in settings.
+      Sarvam is the default and Anthropic receives nothing.</p>
+    <p class="sub"><b>Google</b> is involved only if you sign in with it, and
+      receives no information about what you read.</p>
+    <p class="sub"><b>Brevo</b> sends verification and password-reset mail, and
+      receives your email address for that purpose.</p>
+    <p class="sub">Each of these is governed by its own terms, not by this page.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Diagnostics</h2>
+    <p class="sub">Traces and logs are exported so that failures and slow
+      operations can be investigated. They record sizes, durations, outcomes and
+      identifiers — how many characters a batch was, how long a call took, whether
+      it fell back. They do not record the text of your paper, your questions, or
+      anything you say.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Deleting your data</h2>
+    <p class="sub">You can delete any paper from your library, any API key from
+      settings, and the whole account from the bottom of the settings page. That
+      last one removes your papers, your progress, your keys and your sessions in
+      a single database statement. Nothing is archived and nothing is recoverable
+      afterwards, including by us.</p>
+    <p class="sub">Talkit runs on free hosting. Data may be lost, and the service
+      may stop, without notice. Do not treat it as durable storage.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Contact</h2>
+    <p class="sub">gorakhcodes@gmail.com</p>
+  </div>
+
+  <p class="sub"><a href="/terms">Terms of service</a></p>
+</main>
+</body>
+</html>

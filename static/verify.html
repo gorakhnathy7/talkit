@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Verify · Talkit</title>
+<!--#include head-->
+</head>
+<body>
+<header><!--#include brand home="/library"--><!--#include back to="/library" label="Library"--></header>
+<main class="narrow">
+  <h1 id="h">Checking your <em>link</em>.</h1>
+  <p class="sub" id="msg">One moment.</p>
+  <p id="cta"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+(async ()=>{
+  const token = new URLSearchParams(location.search).get('token');
+  if(!token){ $('h').innerHTML = 'That link is <em>incomplete</em>.';
+              $('msg').textContent = 'It is missing its token. Request a new one from settings.';
+              $('cta').innerHTML = '<a class="primary" href="/settings">Go to settings</a>'; return; }
+  const r = await fetch('/api/auth/verify', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({token})
+  });
+  if(r.ok){
+    $('h').innerHTML = 'Address <em>verified</em>.';
+    $('msg').textContent = 'Add your Sarvam key and you are ready to listen.';
+    $('cta').innerHTML = '<a class="primary" href="/settings">Continue</a>';
+  }else{
+    const j = await r.json();
+    $('h').innerHTML = 'That link did not <em>work</em>.';
+    $('msg').textContent = j.detail || 'It may have expired or already been used.';
+    $('cta').innerHTML = '<a class="primary" href="/settings">Request a new one</a>';
+  }
+})();
+</script>
+</body>
+</html>

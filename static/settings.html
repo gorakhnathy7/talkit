@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Settings · Talkit</title>
+<!--#include head-->
+</head>
+<body>
+<header>
+  <!--#include brand home="/library"-->
+  <nav>
+    <span class="label" id="who"></span>
+    <a href="/library">Library</a>
+    <button id="out">Sign out</button>
+  </nav>
+</header>
+
+<main>
+  <div id="gate"></div>
+  <h1>Your <em>keys</em> and models.</h1>
+  <p class="sub">Keys are encrypted before they are stored and are never returned by
+    any endpoint — not even to you. Only the last four characters are shown.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">Sarvam <span class="badge off" id="sarvamBadge">required</span></h2>
+    <p class="sub" style="margin-bottom:14px">Narrates every passage and transcribes
+      everything you say. There is no substitute — Anthropic ships no speech APIs.
+      Get one at <a href="https://dashboard.sarvam.ai" target="_blank" rel="noopener">dashboard.sarvam.ai</a>.</p>
+    <div id="sarvamRow"></div>
+    <label class="field"><span>API key</span>
+      <input type="password" id="sarvamKey" placeholder="paste your Sarvam key"></label>
+    <button class="primary" id="saveSarvam">Verify and save</button>
+    <div class="err" id="sarvamErr"></div>
+    <div class="ok" id="sarvamOk"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Claude <span class="badge neutral" id="claudeBadge">optional</span></h2>
+    <p class="sub" style="margin-bottom:14px">An alternative for the text work — rewriting
+      the paper into a read-aloud script, and answering your questions. Sarvam's starter
+      tier caps output at 4096 tokens, which is why its batches are small; Claude has no
+      such ceiling and reads the paper in far fewer, larger passes.</p>
+    <div id="claudeRow"></div>
+    <label class="field"><span>API key</span>
+      <input type="password" id="claudeKey" placeholder="sk-ant-…"></label>
+    <label class="field"><span>Model</span>
+      <select id="claudeModel"></select></label>
+    <button class="primary" id="saveClaude">Verify and save</button>
+    <div class="err" id="claudeErr"></div>
+    <div class="ok" id="claudeOk"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Which model reads your papers</h2>
+    <p class="sub" style="margin-bottom:14px">Applies to cleaning and answering. Speech
+      stays on Sarvam either way. Papers already prepared keep the script they were
+      built with.</p>
+    <label class="field"><span>Text model</span>
+      <select id="provider">
+        <option value="sarvam">Sarvam — sarvam-105b</option>
+        <option value="claude">Claude</option>
+      </select></label>
+    <button class="primary" id="saveProvider">Save choice</button>
+    <div class="err" id="provErr"></div>
+    <div class="ok" id="provOk"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Account</h2>
+    <div id="account"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Delete this account</h2>
+    <p class="sub" style="margin-bottom:14px">Your papers, your progress and your
+      stored keys go with it. There is no undo and no copy kept.</p>
+    <div id="deleteConfirm" style="display:none">
+      <label class="field"><span id="deleteLabel"></span>
+        <input type="password" id="deleteProof" autocomplete="off"></label>
+      <button class="ghost danger" id="deleteGo">Delete permanently</button>
+      <button class="ghost" id="deleteCancel">Cancel</button>
+      <div class="err" id="deleteErr"></div>
+    </div>
+    <button class="ghost danger" id="deleteStart">Delete my account</button>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let me = null, conf = null;
+
+function esc(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function keyRow(provider, entry){
+  if(!entry) return '<div class="keyrow"><div class="who">No key stored</div></div>';
+  return `<div class="keyrow">
+    <div class="who">••••${esc(entry.hint)}</div>
+    <span class="badge">stored</span>
+    <button class="ghost danger" data-drop="${provider}">Remove</button>
+  </div>`;
+}
+
+async function load(){
+  const m = await (await fetch('/api/auth/me')).json();
+  if(!m.authenticated){ location.href = '/login'; return; }
+  me = m;
+  $('who').textContent = m.email;
+
+  if(!m.email_verified){
+    $('gate').innerHTML = '<div class="banner warn">Verify your email address before '
+      + 'uploading. <a href="#" id="resend">Resend the link</a>.</div>';
+    $('resend').onclick = async e =>{
+      e.preventDefault();
+      await fetch('/api/auth/verify/resend', {method:'POST'});
+
+      const h = await (await fetch('/api/health')).json();
+      $('gate').innerHTML = h.mail_configured
+        ? '<div class="banner">Verification link sent \u2014 check your inbox.</div>'
+        : '<div class="banner warn">This server has no mail provider configured, so '
+          + 'nothing was emailed. The link was printed to the server log.</div>';
+    };
+  }
+
+  conf = await (await fetch('/api/settings')).json();
+  const byProvider = Object.fromEntries(conf.keys.map(k => [k.provider, k]));
+
+  $('sarvamRow').innerHTML = keyRow('sarvam', byProvider.sarvam);
+  $('claudeRow').innerHTML = keyRow('claude', byProvider.claude);
+  $('sarvamBadge').textContent = byProvider.sarvam ? 'ready' : 'required';
+  $('sarvamBadge').className = 'badge' + (byProvider.sarvam ? '' : ' off');
+  $('claudeBadge').textContent = byProvider.claude ? 'ready' : 'optional';
+
+  $('claudeBadge').className = 'badge' + (byProvider.claude ? '' : ' neutral');
+
+  $('claudeModel').innerHTML = conf.available.claude_models
+    .map(m => `<option value="${m}">${m}</option>`).join('');
+  $('claudeModel').value = conf.text_model || conf.available.claude_models[0];
+  $('provider').value = conf.text_provider;
+
+  document.querySelectorAll('[data-drop]').forEach(b =>{
+    b.onclick = async ()=>{
+      await fetch('/api/settings/keys/' + b.dataset.drop, {method:'DELETE'});
+      load();
+    };
+  });
+
+  const linked = m.identities.includes('google');
+  $('account').innerHTML = `
+    <div class="keyrow"><div class="who">${esc(m.email)}</div>
+      <span class="badge${m.email_verified ? '' : ' off'}">${m.email_verified ? 'verified' : 'unverified'}</span></div>
+    <div class="keyrow"><div class="who">Password</div>
+      <span class="badge${m.has_password ? '' : ' off'}">${m.has_password ? 'set' : 'not set'}</span></div>
+    <div class="keyrow"><div class="who">Google</div>
+      ${linked
+        ? '<span class="badge">linked</span><button class="ghost danger" id="unlink">Unlink</button>'
+        : (m.google_enabled ? '<a class="ghost" href="/api/auth/google/start">Link Google</a>'
+                            : '<span class="hint">not configured on this server</span>')}
+    </div>`;
+  const unlink = $('unlink');
+  if(unlink) unlink.onclick = async ()=>{
+    const r = await fetch('/api/auth/identities/google', {method:'DELETE'});
+    const j = await r.json();
+    if(!r.ok) alert(j.detail); else load();
+  };
+}
+
+async function saveKey(provider, inputId, errId, okId, btnId){
+  const key = $(inputId).value.trim();
+  $(errId).textContent = ''; $(okId).textContent = '';
+  if(!key){ $(errId).textContent = 'Paste a key first.'; return; }
+  $(btnId).disabled = true;
+  $(btnId).textContent = 'Verifying…';
+  try{
+
+    const r = await fetch('/api/settings/keys', {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({provider, api_key:key})
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'That key was rejected.');
+    $(inputId).value = '';
+    $(okId).textContent = 'Saved and verified.';
+    await load();
+  }catch(err){
+    $(errId).textContent = err.message;
+  }finally{
+    $(btnId).disabled = false;
+    $(btnId).textContent = 'Verify and save';
+  }
+}
+
+$('saveSarvam').onclick = ()=> saveKey('sarvam', 'sarvamKey', 'sarvamErr', 'sarvamOk', 'saveSarvam');
+$('saveClaude').onclick = ()=> saveKey('claude', 'claudeKey', 'claudeErr', 'claudeOk', 'saveClaude');
+
+$('saveProvider').onclick = async ()=>{
+  $('provErr').textContent = ''; $('provOk').textContent = '';
+  const provider = $('provider').value;
+  try{
+    const r = await fetch('/api/settings/provider', {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text_provider:provider,
+                            text_model: provider === 'claude' ? $('claudeModel').value : null})
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'Could not save that.');
+    $('provOk').textContent = 'Saved.';
+    load();
+  }catch(err){ $('provErr').textContent = err.message; }
+};
+
+$('deleteStart').onclick = ()=>{
+  $('deleteStart').style.display = 'none';
+  $('deleteConfirm').style.display = '';
+  // Google-only accounts have no password to ask for, so the email is what the
+  // person has to know and an unattended browser does not supply.
+  $('deleteLabel').textContent = me.has_password
+    ? 'Confirm your password' : 'Type ' + me.email + ' to confirm';
+  $('deleteProof').type = me.has_password ? 'password' : 'text';
+  $('deleteProof').value = '';
+  $('deleteProof').focus();
+};
+
+$('deleteCancel').onclick = ()=>{
+  $('deleteConfirm').style.display = 'none';
+  $('deleteStart').style.display = '';
+  $('deleteErr').textContent = '';
+};
+
+$('deleteGo').onclick = async ()=>{
+  $('deleteErr').textContent = '';
+  if(!confirm('Delete your account, your papers and your keys? This cannot be undone.')) return;
+  const proof = $('deleteProof').value;
+  $('deleteGo').disabled = true;
+  try{
+    const r = await fetch('/api/settings/account', {
+      method:'DELETE', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(me.has_password ? {password:proof} : {email:proof})
+    });
+    if(r.status === 204){ location.href = '/login'; return; }
+    const j = await r.json().catch(()=>({}));
+    throw new Error(j.detail || 'Could not delete that account.');
+  }catch(err){
+    $('deleteErr').textContent = err.message;
+  }finally{
+    $('deleteGo').disabled = false;
+  }
+};
+
+$('out').onclick = async ()=>{
+  await fetch('/api/auth/logout', {method:'POST'});
+  location.href = '/login';
+};
+
+load();
+</script>
+</body>
+</html>

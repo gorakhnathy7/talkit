@@ -1,0 +1,11 @@
+<nav><a class="back" href="$to">&larr; $label</a></nav>
+<script>
+(function(){
+  var link = document.currentScript.previousElementSibling.querySelector('.back');
+  var sameOrigin = document.referrer &&
+    new URL(document.referrer).origin === location.origin;
+  if(history.length > 1 && sameOrigin){
+    link.addEventListener('click', function(e){ e.preventDefault(); history.back(); });
+  }
+})();
+</script>

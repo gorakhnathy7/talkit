@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Sign in · Talkit</title>
+<!--#include head-->
+</head>
+<body>
+<header>
+  <!--#include brand home="/"-->
+</header>
+
+<main>
+<div class="split">
+
+  <div class="pitch">
+    <span class="label">Bulbul v3 · Saaras v3 · Sarvam 105B · Claude</span>
+    <h1 id="title">Read a paper<br>with your <em>ears</em>.</h1>
+    <p class="sub" id="blurb">It reads the paper aloud. Interrupt it out loud, ask,
+      and it picks up where it stopped.</p>
+
+    <ol class="steps">
+      <li><b>Upload a PDF.</b> A model rewrites it to be heard, not read.</li>
+      <li><b>Pick a language.</b> Technical terms stay in English in all of them.</li>
+      <li><b>Say <span class="say">pause</span>.</b> It stops on the word, not at the
+        end of the paragraph.</li>
+      <li><b>Ask out loud</b>, then say <span class="say">continue</span>. It rewinds
+        a second and a half, so you re-enter mid-thought.</li>
+    </ol>
+
+    <ul class="langs">
+      <li>English</li><li>हिन्दी</li><li>ಕನ್ನಡ</li><li>Hinglish</li>
+    </ul>
+
+    <div class="note">
+      Bring your own API key. Validated on save, encrypted at rest, never returned
+      by any endpoint.
+    </div>
+
+    <p class="hint" style="margin-top:18px;font-size:13px;color:var(--muted)">
+      <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> ·
+      <a href="https://github.com/gorakhnathy7/talkit" target="_blank" rel="noopener">Source</a>
+    </p>
+  </div>
+
+  <div class="formcol">
+    <div class="card">
+      <div id="googleWrap" style="display:none">
+        <a class="primary" href="/api/auth/google/start" style="width:100%;text-align:center">
+          Continue with Google</a>
+        <div class="divider">or</div>
+      </div>
+
+      <label class="field"><span>Email</span>
+        <input type="email" id="email" autocomplete="email" placeholder="you@university.edu"></label>
+      <label class="field"><span>Password</span>
+        <input type="password" id="password" autocomplete="current-password"
+               placeholder="at least 10 characters"></label>
+
+      <button class="primary" id="go" style="width:100%">Sign in</button>
+      <div class="err" id="err"></div>
+      <div class="ok" id="ok"></div>
+
+      <p style="margin:16px 0 0;font-size:15px">
+        <span id="swapText">New here?</span>
+        <a href="#" id="swap">Create an account</a>
+        &nbsp;·&nbsp;
+        <a href="#" id="forgot">Forgot password</a>
+      </p>
+    </div>
+  </div>
+
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let mode = location.pathname === '/signup' ? 'signup' : 'login';
+
+function render(){
+  const signup = mode === 'signup';
+  $('title').innerHTML = signup ? 'Start<br><em>listening</em>.' : 'Read a paper<br>with your <em>ears</em>.';
+  $('blurb').textContent = signup
+    ? 'You will need a Sarvam API key. Adding it is the first thing after you sign up.'
+    : 'It reads the paper aloud. Interrupt it out loud, ask, and it picks up where '
+      + 'it stopped.';
+  $('go').textContent = signup ? 'Create account' : 'Sign in';
+  $('swapText').textContent = signup ? 'Already have an account?' : 'New here?';
+  $('swap').textContent = signup ? 'Sign in' : 'Create an account';
+  $('password').autocomplete = signup ? 'new-password' : 'current-password';
+  $('forgot').style.display = signup ? 'none' : '';
+  history.replaceState(null, '', signup ? '/signup' : '/login');
+}
+
+$('swap').onclick = e =>{ e.preventDefault(); mode = mode === 'signup' ? 'login' : 'signup'; render(); };
+
+$('forgot').onclick = async e =>{
+  e.preventDefault();
+  const email = $('email').value.trim();
+  if(!email){ $('err').textContent = 'Enter your email address first.'; return; }
+  await fetch('/api/auth/reset/request', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({email})
+  });
+
+  $('err').textContent = '';
+  $('ok').textContent = 'If that address has an account, a reset link is on its way.';
+};
+
+$('go').onclick = async ()=>{
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  $('err').textContent = ''; $('ok').textContent = '';
+  if(!email || !password){ $('err').textContent = 'Email and password are both needed.'; return; }
+  if(mode === 'signup' && password.length < 10){
+    $('err').textContent = 'Use at least 10 characters — length matters more than symbols.';
+    return;
+  }
+  $('go').disabled = true;
+  try{
+    const r = await fetch(`/api/auth/${mode}`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email, password})
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'That did not work.');
+
+    location.href = j.ready ? '/library' : '/settings';
+  }catch(err){
+    $('err').textContent = err.message;
+    $('go').disabled = false;
+  }
+};
+
+$('password').addEventListener('keydown', e =>{ if(e.key === 'Enter') $('go').click(); });
+
+fetch('/api/auth/me').then(r => r.json()).then(j =>{
+  if(j.authenticated){ location.href = j.ready ? '/library' : '/settings'; return; }
+  if(j.google_enabled) $('googleWrap').style.display = '';
+  const problem = new URLSearchParams(location.search).get('error');
+  if(problem === 'sign_in_then_link'){
+    $('err').textContent =
+      'That email already has an account here. Sign in with your password first, ' +
+      'then link Google from settings.';
+  } else if(problem){
+    $('err').textContent = 'Google sign-in did not complete. Try again.';
+  }
+  render();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Talkit</title>
+<!--#include head-->
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--ground); color:var(--ink);
+    font-family:var(--read); font-size:17px; line-height:1.6;
+    display:flex; flex-direction:column;
+    -webkit-font-smoothing:antialiased;
+  }
+  .label{font-family:var(--mono); font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--muted)}
+
+  header{
+    display:flex; align-items:center; gap:16px; padding:14px 20px;
+    border-bottom:1px solid var(--line); background:var(--ground);
+    position:sticky; top:0; z-index:5;
+  }
+
+  .navlink{font-family:var(--mono); font-size:11px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--muted); text-decoration:none;
+    white-space:nowrap}
+  .navlink:hover{color:var(--ink)}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--signal);
+    outline-offset:2px; border-radius:2px}
+  .doctitle{
+    flex:1; min-width:0; font-size:15px; font-style:italic; color:var(--muted);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .pill{
+    font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    padding:5px 11px; border:1px solid var(--line); border-radius:999px;
+    background:var(--card); white-space:nowrap;
+  }
+  .pill.on{border-color:var(--signal); background:var(--signal-soft); color:var(--signal)}
+  .pill.hot{border-color:var(--live); color:var(--live); background:#F6E7E7}
+
+  .pill.hearing{border-color:var(--live); color:var(--live); background:#F6E7E7;
+    animation:hearpulse 1.1s ease-in-out infinite}
+  @keyframes hearpulse{50%{opacity:.55}}
+
+  #intro{flex:1; display:flex; align-items:center; justify-content:center; padding:28px}
+  .drop{
+    width:100%; max-width:560px; background:var(--card);
+    border:1px solid var(--line); border-radius:3px; padding:38px 34px;
+  }
+  .drop h1{
+    font-weight:300; font-size:38px; line-height:1.15; margin:14px 0 10px;
+    letter-spacing:-.015em;
+  }
+  .drop h1 em{font-style:italic; color:var(--signal)}
+  .drop p{color:var(--muted); font-size:16px; margin:0 0 24px; max-width:44ch}
+  button{font-family:var(--mono); font-size:12px; letter-spacing:.1em;
+    text-transform:uppercase; cursor:pointer; border-radius:2px}
+  .primary{
+    background:var(--signal); color:#fff; border:1px solid var(--signal);
+    padding:13px 22px;
+  }
+  .primary:disabled{opacity:.45; cursor:default}
+  .ghost{background:transparent; color:var(--ink); border:1px solid var(--line); padding:11px 16px}
+  .ghost:hover{border-color:var(--signal); color:var(--signal)}
+  .opt{display:flex; align-items:center; gap:9px; margin-top:18px; color:var(--muted); font-size:14px}
+  .note{margin-top:22px; padding-top:18px; border-top:1px solid var(--line);
+    color:var(--muted); font-size:14px}
+
+  #reader{flex:1; display:none; min-height:0}
+  #reader.live{display:flex}
+  .spine{
+    width:70px; flex:none; border-right:1px solid var(--line);
+    padding:16px 0; overflow-y:auto; background:var(--ground);
+  }
+  .tick{
+    position:relative; height:9px; margin:0 auto; width:26px; cursor:pointer;
+    display:flex; align-items:center;
+  }
+  .tick i{display:block; height:1px; width:100%; background:var(--line)}
+  .tick.done i{background:var(--muted)}
+  .tick.now i{height:3px; background:var(--signal)}
+  .tick.q::after{
+    content:''; position:absolute; right:-9px; top:3px;
+    width:4px; height:4px; border-radius:50%; background:var(--signal);
+  }
+  .spinehead{text-align:center; margin-bottom:12px}
+
+  .stage{flex:1; overflow-y:auto; padding:34px 26px 120px; min-width:0}
+  .col{max-width:640px; margin:0 auto}
+  .prev{color:var(--muted); font-size:18px; font-weight:300; margin-bottom:22px}
+  .now{font-size:25px; line-height:1.52; font-weight:300; letter-spacing:-.005em}
+  .qa{
+    margin:26px 0; border-left:2px solid var(--signal); padding:2px 0 2px 18px;
+  }
+  .qa .q{font-style:italic; font-size:18px; margin-bottom:8px}
+  .qa .a{font-size:17px; color:#33372F}
+  .qa .pending{color:var(--muted); font-style:italic}
+
+  .console{
+    position:fixed; left:0; right:0; bottom:0; background:var(--card);
+    border-top:1px solid var(--line); padding:11px 18px;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  }
+  .meter{width:96px; height:4px; background:var(--line); position:relative; flex:none}
+  .meter b{position:absolute; left:0; top:0; bottom:0; width:0%; background:var(--signal);
+    transition:width .08s linear}
+  .hint{flex:1; min-width:150px; font-size:14px; color:var(--muted)}
+  .hint b{color:var(--ink); font-weight:400; font-style:italic}
+  .keys{display:flex; gap:8px}
+  kbd{font-family:var(--mono); font-size:10px; border:1px solid var(--line);
+    padding:2px 5px; border-radius:2px; color:var(--muted)}
+  .err{color:var(--live); font-size:14px; width:100%}
+
+  @media (max-width:640px){
+    .spine{width:40px}
+    .tick{width:16px}
+    .now{font-size:21px}
+    .drop{padding:28px 22px}
+    .drop h1{font-size:30px}
+    .stage{padding:24px 16px 150px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important; animation:none!important}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <!--#include brand home="/library"-->
+  <span class="doctitle" id="doctitle"></span>
+  <a class="navlink" href="/library">&larr; Library</a>
+  <span class="pill" id="state">no paper</span>
+</header>
+
+<section id="intro">
+  <div class="drop">
+    <span class="label">Bulbul v3 · Saaras v3 · <span id="cleanedWith">—</span></span>
+    <h1>Opening<br>your <em>paper</em>.</h1>
+    <p id="bootnote">Fetching the passages and starting the microphone.</p>
+
+    <div class="note">
+      Wear earphones. On speakers the microphone hears the narration and trips
+      the pause word.
+    </div>
+    <div class="err" id="err"></div>
+    <p style="margin-top:18px"><a href="/library" style="color:inherit">← Back to library</a></p>
+  </div>
+</section>
+
+<div id="reader">
+  <nav class="spine" id="spine"><div class="spinehead label" id="spinehead"></div></nav>
+  <div class="stage" id="stage">
+    <div class="col">
+      <div class="prev" id="prev"></div>
+      <div class="now" id="now"></div>
+      <div id="thread"></div>
+    </div>
+  </div>
+</div>
+
+<div class="console" id="console" style="display:none">
+  <div class="meter"><b id="meterbar"></b></div>
+  <div class="hint" id="hint"></div>
+  <div class="keys">
+    <button class="ghost" id="btnToggle">Pause</button>
+    <button class="ghost" id="btnAsk">Ask</button>
+  </div>
+  <div class="keys"><kbd>space</kbd><kbd>Q</kbd></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const PAUSE_WORDS  = ['pause','hold on','wait','stop','question','sawaal','sawal',
+                      'ruko','ruko na','roko','rukho','thehro','thairo',
+                      'रुको','रुकिए','रुकिये','ठहरो','सवाल','प्रश्न'];
+const RESUME_WORDS = ['continue','resume','go on','carry on','keep going',
+                      'aage','aage badho','agey','chalo','chaliye',
+                      'आगे','चलो','जारी रखो','आगे बढ़ो','शुरू करो'];
+const REPEAT_WORDS = ['repeat that','say that again','repeat','again',
+                      'dobara','dubara','phir se',
+                      'फिर से','दोबारा','दुबारा'];
+const SKIP_WORDS   = ['next','अगला'];
+const FILLERS      = ['ok','okay','hey','um','uh','so','accha','achha','haan','अच्छा','हाँ'];
+
+const S = {
+  state:'empty', docId:null, chunks:[], i:0,
+  audio:null, cache:new Map(), history:[], qMarks:new Set(),
+  capturing:false, micOn:false, ttsLang:null
+};
+
+const STATE_TEXT = {
+  empty:'no paper', preparing:'preparing', narrating:'reading',
+  paused:'paused', listening:'listening', thinking:'thinking', answering:'answering'
+};
+const HINTS = {
+  narrating:'Say <b>pause</b> to stop and ask something.',
+  paused:'Ask your question, or say <b>continue</b>.',
+  listening:'Listening. Ask your question, or say <b>continue</b>.',
+  thinking:'Working through the paper.',
+  answering:'Say <b>continue</b> when you want the paper back.',
+  preparing:'Extracting and cleaning the text.'
+};
+
+function setState(next){
+  S.state = next;
+  const pill = $('state');
+
+  pill.textContent = STATE_TEXT[next] || next;
+
+  pill.className = 'pill' + (next==='narrating' ? ' on' : (next==='listening'||next==='paused' ? ' hot' : ''));
+
+  $('hint').innerHTML = HINTS[next] || '';
+
+  $('btnToggle').textContent = next==='narrating' ? 'Pause' : 'Continue';
+}
+function showError(msg){ $('err').textContent = msg; }
+
+function renderSpine(){
+  const spine = $('spine');
+
+  spine.innerHTML = '<div class="spinehead label">'+(S.i+1)+'/'+S.chunks.length+'</div>';
+  S.chunks.forEach((_,n)=>{
+    const t = document.createElement('div');
+
+    t.className = 'tick' + (n<S.i?' done':'') + (n===S.i?' now':'') + (S.qMarks.has(n)?' q':'');
+
+    t.title = 'Jump to passage ' + (n+1);
+
+    t.innerHTML = '<i></i>';
+    t.onclick = ()=> seekTo(n);
+    spine.appendChild(t);
+  });
+}
+
+function renderText(){
+
+  $('prev').textContent = S.i>0 ? S.chunks[S.i-1] : '';
+  $('now').textContent  = S.chunks[S.i] || '';
+  renderSpine();
+}
+
+function addTurn(question){
+
+  S.qMarks.add(S.i);
+  const box = document.createElement('div');
+  box.className = 'qa';
+
+  box.innerHTML = '<div class="q"></div><div class="a pending">thinking…</div>';
+  box.querySelector('.q').textContent = question;
+  $('thread').appendChild(box);
+
+  $('stage').scrollTop = $('stage').scrollHeight;
+  renderSpine();
+
+  return box;
+}
+
+function saveProgress(){
+  if(!S.docId) return;
+  const offset = S.audio && !S.audio.ended ? S.audio.currentTime : 0;
+  fetch(`/api/documents/${S.docId}/progress`, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({passage_idx: S.i, audio_offset: offset})
+  }).catch(()=>{});
+}
+
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveProgress(); });
+
+async function boot(){
+  const docId = location.pathname.split('/').filter(Boolean).pop();
+  if(!docId){ location.href = '/library'; return; }
+  setState('preparing');
+  try{
+    const r = await fetch(`/api/documents/${docId}`);
+
+    if(r.status === 401){ location.href = '/login'; return; }
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'Could not open that paper.');
+
+    if(j.status && j.status !== 'ready'){
+      $('bootnote').textContent = j.status === 'failed'
+        ? (j.error || 'Preparing this paper failed.')
+        : 'This paper is still being prepared.';
+      $('err').innerHTML = '<a href="/library">Back to your library</a>';
+      setState('empty');
+      return;
+    }
+
+    S.docId = j.doc_id; S.chunks = j.chunks;
+
+    S.i = Math.max(0, Math.min(j.passage_idx || 0, S.chunks.length - 1));
+
+    S.ttsLang = j.tts_language || null;
+    $('doctitle').textContent = j.title;
+    $('cleanedWith').textContent = j.cleaned_with || '—';
+    $('intro').style.display = 'none';
+    $('reader').classList.add('live');
+    $('console').style.display = 'flex';
+    renderText();
+
+    await startMic();
+    play(S.i, j.audio_offset || 0);
+  }catch(err){
+    showError(err.message);
+    setState('empty');
+    $('bootnote').textContent = 'That paper could not be opened.';
+  }
+}
+
+async function audioFor(n){
+  if(S.cache.has(n)) return S.cache.get(n);
+  const r = await fetch('/api/tts', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+
+    body: JSON.stringify({text: S.chunks[n], language_code: S.ttsLang})
+  });
+  if(!r.ok) throw new Error('Speech synthesis failed');
+
+  const url = URL.createObjectURL(await r.blob());
+  S.cache.set(n, url);
+  evictAudio(n);
+  return url;
+}
+
+function prefetch(n){ if(n < S.chunks.length && !S.cache.has(n)) audioFor(n).catch(()=>{}); }
+
+function evictAudio(around){
+  for(const [i, url] of S.cache){
+    if(Math.abs(i - around) <= 2) continue;
+    URL.revokeObjectURL(url);
+    S.cache.delete(i);
+  }
+}
+
+async function play(n, startAt = 0){
+
+  if(n >= S.chunks.length){
+    setState('paused');
+
+    $('hint').innerHTML = 'End of paper. <a href="/library">Back to your library</a>';
+    saveProgress();
+    return;
+  }
+
+  S.i = n; renderText();
+
+  saveProgress();
+  setState('narrating');
+  try{
+    const url = await audioFor(n);
+
+    if(S.audio){ S.audio.pause(); S.audio.onended = null; }
+    S.audio = new Audio(url);
+
+    S.audio.onended = ()=>{ if(S.state==='narrating') play(S.i+1); };
+
+    if(startAt > 0){
+      const seek = ()=>{
+        if(startAt < S.audio.duration) S.audio.currentTime = startAt;
+      };
+      if(S.audio.readyState >= 1) seek();
+      else S.audio.addEventListener('loadedmetadata', seek, {once:true});
+    }
+    await S.audio.play();
+
+    prefetch(n+1);
+  }catch(err){
+
+    setState('paused');
+    $('hint').textContent = err.message;
+  }
+}
+
+function duck(){
+  if(S.audio && !S.audio.ended){ S.ducked = true; S.audio.volume = 0.15; }
+  hearing(true);
+}
+
+function unduck(){
+  if(S.audio) S.audio.volume = 1;
+  S.ducked = false;
+  hearing(false);
+}
+
+function hearing(on){
+  const pill = $('state');
+  pill.classList.toggle('hearing', on);
+  pill.textContent = on ? 'hearing you' : (STATE_TEXT[S.state] || S.state);
+}
+
+function pauseNarration(){
+  unduck();
+  if(S.audio) S.audio.pause();
+  setState('paused');
+  beginCapture(true);
+}
+
+function resumeNarration(){
+  unduck();
+  if(S.audio && !S.audio.ended){
+
+    S.audio.currentTime = Math.max(0, S.audio.currentTime - 1.5);
+    S.audio.play();
+    setState('narrating');
+  }else{
+
+    play(S.i);
+  }
+}
+
+function seekTo(n){
+  if(S.audio){ S.audio.pause(); S.audio.onended = null; }
+  play(n);
+}
+
+let ctx, proc, preroll = [], frames = [], above = 0, below = 0, floorRms = 0.006;
+
+async function startMic(){
+
+  if(S.micOn) return;
+
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{
+    echoCancellation:true, noiseSuppression:true, autoGainControl:true
+  }});
+
+  ctx = new (window.AudioContext || window.webkitAudioContext)({sampleRate:16000});
+
+  await ctx.resume();
+  const src = ctx.createMediaStreamSource(stream);
+
+  proc = ctx.createScriptProcessor(4096, 1, 1);
+
+  const sink = ctx.createGain(); sink.gain.value = 0;
+  src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+  proc.onaudioprocess = onFrame;
+  S.micOn = true;
+}
+
+function onFrame(e){
+  const buf = e.inputBuffer.getChannelData(0);
+
+  let sum = 0;
+  for(let k=0;k<buf.length;k++) sum += buf[k]*buf[k];
+  const rms = Math.sqrt(sum/buf.length);
+
+  $('meterbar').style.width = Math.min(100, rms*900) + '%';
+
+  floorRms = rms < floorRms ? floorRms*0.95 + rms*0.05 : floorRms*0.995 + rms*0.005;
+
+  if(S.state==='thinking' || S.state==='answering' || S.state==='preparing' || S.state==='empty'){
+    return;
+  }
+
+  const gate = (S.state==='narrating' ? 4.5 : 2.6) * Math.max(floorRms, 0.004);
+  const speaking = rms > gate;
+
+  if(!S.capturing){
+
+    preroll.push(new Float32Array(buf));
+    if(preroll.length > 8) preroll.shift();
+
+    above = speaking ? above+1 : 0;
+    if(above >= 2){ beginCapture(false); }
+    return;
+  }
+
+  frames.push(new Float32Array(buf));
+
+  below = speaking ? 0 : below+1;
+
+  const tooLong = frames.length > 70;
+
+  const endSil  = S.state==='narrating' ? 2 : 5;
+  if(below >= endSil || tooLong) endCapture();
+}
+
+function beginCapture(fromPause){
+
+  if(S.capturing) return;
+  S.capturing = true; below = 0; above = 0;
+
+  frames = fromPause ? [] : preroll.slice();
+  preroll = [];
+
+  if(!fromPause && S.state==='paused') setState('listening');
+
+  if(!fromPause && S.state==='narrating') duck();
+}
+
+async function endCapture(){
+  if(!S.capturing) return;
+  S.capturing = false;
+  const wav = encodeWav(frames, ctx.sampleRate);
+
+  frames = []; preroll = [];
+
+  if(wav.byteLength < 4000){ unduck(); return; }
+
+  const fd = new FormData();
+  fd.append('audio', new Blob([wav], {type:'audio/wav'}), 'utterance.wav');
+  let text = '';
+  try{
+    const r = await fetch('/api/stt', {method:'POST', body:fd});
+    text = (await r.json()).transcript || '';
+  }catch(_){
+
+    unduck();
+    return;
+  }
+  handleUtterance(text);
+}
+
+function encodeWav(chunks, rate){
+  let len = 0; chunks.forEach(c=> len += c.length);
+
+  const view = new DataView(new ArrayBuffer(44 + len*2));
+  const str = (o,s)=>{ for(let k=0;k<s.length;k++) view.setUint8(o+k, s.charCodeAt(k)); };
+
+  str(0,'RIFF'); view.setUint32(4, 36+len*2, true); str(8,'WAVEfmt ');
+
+  view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+
+  view.setUint32(24,rate,true); view.setUint32(28,rate*2,true);
+
+  view.setUint16(32,2,true); view.setUint16(34,16,true);
+
+  str(36,'data'); view.setUint32(40, len*2, true);
+  let off = 44;
+  chunks.forEach(c=>{ for(let k=0;k<c.length;k++){
+
+    const v = Math.max(-1, Math.min(1, c[k]));
+
+    view.setInt16(off, v<0 ? v*0x8000 : v*0x7FFF, true); off += 2;
+  }});
+
+  return view.buffer;
+}
+
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+
+const cmdPattern = w => w.trim().split(/\s+/).map(escapeRe).join('\\s+');
+
+const NOT_LETTER_BEFORE = '(?<![\\p{L}\\p{N}])';
+const NOT_LETTER_AFTER  = '(?![\\p{L}\\p{N}])';
+
+const leadRe = w => new RegExp('^'+cmdPattern(w)+NOT_LETTER_AFTER, 'u');
+const anyRe  = w => new RegExp(NOT_LETTER_BEFORE+cmdPattern(w)+NOT_LETTER_AFTER, 'u');
+
+const stripFillers = text =>
+  text.replace(new RegExp('^(?:(?:'+FILLERS.join('|')+')'+NOT_LETTER_AFTER+'\\s*)+', 'u'),
+               '').trim();
+
+function isCommand(text, words){
+  const head = stripFillers(text);
+  if(!head) return null;
+  const n = head.split(/\s+/).filter(Boolean).length;
+
+  for(const w of words){
+    if(leadRe(w).test(head)) return w;
+  }
+
+  if(n <= 3){
+    for(const w of words){
+      if(anyRe(w).test(head)) return w;
+    }
+  }
+  return null;
+}
+
+function afterCommand(text, w){
+  return stripFillers(text).replace(leadRe(w), '').trim();
+}
+
+function handleUtterance(raw){
+
+  const text = raw.toLowerCase().replace(/[.,!?।॥]/g,' ').replace(/\s+/g,' ').trim();
+  if(!text){ unduck(); return; }
+
+  if(S.state === 'narrating'){
+
+    const w = isCommand(text, PAUSE_WORDS);
+
+    if(!w){ unduck(); return; }
+    pauseNarration();
+
+    const rest = afterCommand(text, w);
+    if(rest.split(' ').filter(Boolean).length >= 3) ask(rest);
+    return;
+  }
+
+  if(S.state === 'paused' || S.state === 'listening'){
+
+    if(isCommand(text, RESUME_WORDS)){ resumeNarration(); return; }
+    if(isCommand(text, SKIP_WORDS)){ seekTo(S.i + 1); return; }
+    if(isCommand(text, REPEAT_WORDS)){ seekTo(S.i); return; }
+
+    if(isCommand(text, PAUSE_WORDS) && text.split(' ').length <= 2) return;
+
+    ask(raw.trim());
+  }
+}
+
+async function ask(question){
+
+  const box = addTurn(question);
+  setState('thinking');
+  let answer;
+  try{
+    const r = await fetch('/api/ask', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+
+      body: JSON.stringify({doc_id:S.docId, question, chunk_index:S.i, history:S.history})
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'Could not answer that');
+    answer = j.answer;
+  }catch(err){
+
+    box.querySelector('.a').className = 'a';
+    box.querySelector('.a').textContent = err.message;
+
+    setState('paused'); beginCapture(true);
+    return;
+  }
+  const el = box.querySelector('.a');
+  el.className = 'a'; el.textContent = answer;
+  $('stage').scrollTop = $('stage').scrollHeight;
+  S.history.push({role:'user', content:question}, {role:'assistant', content:answer});
+
+  setState('answering');
+  try{
+    const r = await fetch('/api/tts', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text: answer, language_code: S.ttsLang})
+    });
+    const spoken = new Audio(URL.createObjectURL(await r.blob()));
+
+    spoken.onended = ()=>{ setState('paused'); beginCapture(true); };
+    await spoken.play();
+  }catch(_){
+
+    setState('paused'); beginCapture(true);
+  }
+}
+
+$('btnToggle').onclick = ()=> S.state==='narrating' ? pauseNarration() : resumeNarration();
+
+$('btnAsk').onclick = ()=>{ if(S.state==='narrating') pauseNarration(); else beginCapture(true); };
+document.addEventListener('keydown', e=>{
+
+  if(S.state==='empty' || S.state==='preparing') return;
+
+  if(e.code==='Space'){ e.preventDefault(); $('btnToggle').click(); }
+  if(e.key==='q' || e.key==='Q'){ e.preventDefault(); $('btnAsk').click(); }
+});
+
+boot();
+</script>
+</body>
+</html>

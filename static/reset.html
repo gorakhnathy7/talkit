@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Reset password · Talkit</title>
+<!--#include head-->
+</head>
+<body>
+<header><!--#include brand home="/login"--><!--#include back to="/login" label="Sign in"--></header>
+<main class="narrow">
+  <h1>Choose a new <em>password</em>.</h1>
+  <p class="sub">At least 10 characters. Length does more for you than symbols do.</p>
+  <div class="card">
+    <label class="field"><span>New password</span>
+      <input type="password" id="pw" autocomplete="new-password"></label>
+    <label class="field"><span>Repeat it</span>
+      <input type="password" id="pw2" autocomplete="new-password"></label>
+    <button class="primary" id="go" style="width:100%">Set password</button>
+    <div class="err" id="err"></div>
+    <div class="ok" id="ok"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token') || '';
+if(!token) $('err').textContent = 'This link is missing its token. Request another from the sign-in page.';
+
+$('go').onclick = async ()=>{
+  $('err').textContent = ''; $('ok').textContent = '';
+  const pw = $('pw').value, pw2 = $('pw2').value;
+  if(pw.length < 10){ $('err').textContent = 'Use at least 10 characters.'; return; }
+  if(pw !== pw2){ $('err').textContent = 'Those two do not match.'; return; }
+  $('go').disabled = true;
+  try{
+    const r = await fetch('/api/auth/reset', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({token, password:pw})
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.detail || 'That did not work.');
+    $('ok').textContent = 'Password set. Redirecting to sign in…';
+    setTimeout(()=> location.href = '/login', 1200);
+  }catch(err){ $('err').textContent = err.message; $('go').disabled = false; }
+};
+$('pw2').addEventListener('keydown', e =>{ if(e.key === 'Enter') $('go').click(); });
+</script>
+</body>
+</html>
