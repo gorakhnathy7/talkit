@@ -1,0 +1,63 @@
+# One file that declares the whole deployment: the container, the database, and
+# every setting that has to differ from local development. Nothing about the
+# service lives only in a dashboard, so a rebuild from scratch is `render blueprint
+# launch` rather than someone's memory.
+
+services:
+  - type: web
+    name: talkit
+    runtime: docker
+    # Free spins down after 15 minutes idle and takes about a minute to come
+    # back. That is survivable for a demo and not for a user; `starter` is the
+    # first plan that stays up.
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      # Not a Render database. A free Render Postgres is deleted 30 days after
+      # it is created, which for a link meant to keep working is a deadline, not
+      # a limit. Neon's free tier is permanent, so the connection string is
+      # pasted in here instead.
+      #
+      # Use the direct endpoint, not the -pooler one: psycopg prepares
+      # statements after a few executions and pgbouncer in transaction mode
+      # cannot keep them.
+      - key: DATABASE_URL
+        sync: false
+
+      # Generated once and kept. It encrypts every stored API key, so a value
+      # that changes between deploys silently invalidates all of them.
+      - key: APP_SECRET_KEY
+        generateValue: true
+
+      # ALLOWED_HOSTS and PUBLIC_BASE_URL are deliberately absent. Render exports
+      # RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_URL into every web service,
+      # and config.py reads them when neither is set -- the hostname is assigned
+      # at creation, so it is the one thing this file cannot know. Set both
+      # explicitly in the dashboard when a custom domain is added.
+
+      # One proxy in front: Render's router. Without this every visitor shares a
+      # single rate-limit bucket, because they all arrive from the same address.
+      - key: TRUSTED_PROXIES
+        value: "1"
+
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: WORKER_IN_PROCESS
+        value: "true"
+      - key: OTEL_SERVICE_NAME
+        value: talkit
+
+      # Secrets and per-environment values. sync:false keeps them out of the
+      # repository and out of the blueprint's diff.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false

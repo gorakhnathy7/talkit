@@ -1,0 +1,23 @@
+# Postgres for local development and CI. Production points DATABASE_URL at a
+# managed instance; the schema and the migrations are identical either way,
+# which is the whole reason there is no SQLite path.
+services:
+  db:
+    image: postgres:16
+    container_name: audiobook_listener_db
+    environment:
+      POSTGRES_USER: paper
+      POSTGRES_PASSWORD: paper
+      POSTGRES_DB: audiobook_listener
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paper -d audiobook_listener"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
